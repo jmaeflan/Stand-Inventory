@@ -52,6 +52,10 @@
   .ln{display:inline-block;min-width:26px;padding-right:6px;color:var(--muted);font-size:12px;font-weight:600;
     font-variant-numeric:tabular-nums}
   tr.dead td{background:#eceff1;color:#8b969e}
+  #summary th.soldcol,#summary td.soldcol{border-left:3px double #b9c3c9;color:var(--muted);
+    font-weight:600;padding-left:12px;background:#fbfcfc}
+  #summary td.soldcol.neg{color:var(--red)}
+  #summary tr.dead td.soldcol{background:#f2f4f5}
   .row.dead{background:#eceff1}
   .row.dead .name{color:#8b969e;font-weight:600}
   .row.dead .others{color:#9aa7b0}
@@ -405,19 +409,21 @@ function renderRestock(){
 function renderSummary(){
   $("#sum-title").textContent = currentEvent()?.name || "";
   const s=totals("initial"), r=restockTotals(), f=totals("final");
-  let T={s:0,r:0,f:0};
+  let T={s:0,r:0,f:0,sold:0};
   const body = SHEET.map(([n,p,dead])=>{
     const num = n==null ? "&mdash;" : n;
-    if(dead) return `<tr class="dead"><td class="ln">${num}</td><td>${esc(p)}</td><td>0</td><td>0</td><td>0</td></tr>`;
+    if(dead) return `<tr class="dead"><td class="ln">${num}</td><td>${esc(p)}</td><td>0</td><td>0</td><td>0</td><td class="soldcol">0</td></tr>`;
     T.s+=s[p]; T.r+=r[p]; T.f+=f[p];
+    const sold = s[p]+r[p]-f[p]; T.sold+=sold;
     const wi = n==null ? ' class="writein"' : '';
-    return `<tr${wi}><td class="ln">${num}</td><td>${esc(p)}</td><td>${s[p]}</td><td>${r[p]}</td><td>${f[p]}</td></tr>`;
+    return `<tr${wi}><td class="ln">${num}</td><td>${esc(p)}</td><td>${s[p]}</td><td>${r[p]}</td><td>${f[p]}</td><td class="soldcol${sold<0?" neg":""}">${sold}</td></tr>`;
   }).join("");
   const who = ph => Object.values(state[ph]).map(e=>e.name).join(", ") || "no one yet";
-  $("#summary").innerHTML = `<table><thead><tr><th>#</th><th>Item</th><th>Start</th><th>Restock</th><th>Final</th></tr></thead>
-    <tbody>${body}</tbody><tfoot><tr><td></td><td>Total</td><td>${T.s}</td><td>${T.r}</td><td>${T.f}</td></tr></tfoot></table>
+  $("#summary").innerHTML = `<table><thead><tr><th>#</th><th>Item</th><th>Start</th><th>Restock</th><th>Final</th><th class="soldcol">Sold</th></tr></thead>
+    <tbody>${body}</tbody><tfoot><tr><td></td><td>Total</td><td>${T.s}</td><td>${T.r}</td><td>${T.f}</td><td class="soldcol">${T.sold}</td></tr></tfoot></table>
     <p class="people">Starting counts from: ${who("initial")}<br>Final counts from: ${who("final")}<br>Restock entries: ${state.restock.length}<br>
-    Greyed rows are pre-zeroed &mdash; type the 0 in at the venue. Rows marked &mdash; aren't on the stand sheet; write those lines in.</p>`;
+    Greyed rows are pre-zeroed &mdash; type the 0 in at the venue. Rows marked &mdash; aren't on the stand sheet; write those lines in.<br>
+    <b>Start</b>, <b>Restock</b> and <b>Final</b> are what you enter in the system. <b>Sold</b> is just for your own check &mdash; start + restock &minus; final.</p>`;
 }
 
 let editingFor = "", myName = "", adminPin = "";
@@ -565,8 +571,8 @@ $("#restock-log").addEventListener("click", async e=>{
 
 $("#export").addEventListener("click", ()=>{
   const s=totals("initial"), r=restockTotals(), f=totals("final");
-  let csv=`"Event: ${(currentEvent()?.name||"").replace(/"/g,"'")}"\n\nLine,Item,Start,Restock,Final\n`+SHEET.map(([n,p,dead])=>
-    dead ? `${n==null?"":n},"${p}",0,0,0` : `${n==null?"":n},"${p}",${s[p]},${r[p]},${f[p]}`).join("\n");
+  let csv=`"Event: ${(currentEvent()?.name||"").replace(/"/g,"'")}"\n\nLine,Item,Start,Restock,Final,Sold (reference only)\n`+SHEET.map(([n,p,dead])=>
+    dead ? `${n==null?"":n},"${p}",0,0,0,0` : `${n==null?"":n},"${p}",${s[p]},${r[p]},${f[p]},${s[p]+r[p]-f[p]}`).join("\n");
   csv+="\n\nRestock log\nTime,Product,Qty,Source,By\n"+state.restock.map(x=>`${new Date(x.time).toLocaleString()},"${x.product}",${x.qty},"${x.source}","${x.by||""}"`).join("\n");
   const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"})); a.download=`inventory-${slug(currentEvent()?.name||"event")}.csv`; a.click();
 });
