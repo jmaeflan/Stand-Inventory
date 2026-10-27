@@ -37,11 +37,26 @@
   .row:first-child{border-top:0}
   .row .name{font-weight:600}
   .row .others{font-size:13px;color:var(--muted)}
-  .stepper{display:flex;align-items:center}
-  .stepper button{width:44px;height:44px;border:1px solid var(--line);background:#f0f3f5;cursor:pointer;font-size:22px;line-height:1;border-radius:8px 0 0 8px}
-  .stepper button:last-child{border-radius:0 8px 8px 0}
-  .stepper input{width:64px;height:44px;border:1px solid var(--line);border-left:0;border-right:0;text-align:center;font-size:18px;font-variant-numeric:tabular-nums;-moz-appearance:textfield}
-  .stepper input::-webkit-inner-spin-button,.stepper input::-webkit-outer-spin-button{-webkit-appearance:none}
+  .entry{display:flex;align-items:center;gap:5px}
+  .entry input{height:46px;border:1px solid var(--line);border-radius:8px;text-align:center;
+    font-size:17px;font-variant-numeric:tabular-nums;-moz-appearance:textfield;min-width:0}
+  .entry input::-webkit-inner-spin-button,.entry input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+  .entry input.add{width:62px;background:#fff}
+  .entry input.add::placeholder{color:#9aa7b0}
+  .entry button{width:42px;height:46px;border:1px solid var(--line);background:#eef2f4;cursor:pointer;
+    font-size:21px;line-height:1;border-radius:8px;font-weight:700}
+  .entry button:active{background:#dde5ea}
+  .entry .eq{color:var(--muted);font-size:15px;padding:0 1px}
+  .entry input.total{width:66px;font-weight:700;font-size:19px;background:#e7f3ec;
+    border-color:#9fcfb4;color:var(--green-ink)}
+  .ln{display:inline-block;min-width:26px;padding-right:6px;color:var(--muted);font-size:12px;font-weight:600;
+    font-variant-numeric:tabular-nums}
+  tr.dead td{background:#eceff1;color:#8b969e}
+  tr.writein td{background:#fffdf3}
+  td.ln{color:var(--muted);font-size:13px;width:38px}
+  .howto{background:#eef3f6;border:1px solid var(--line);border-radius:8px;padding:9px 12px;
+    font-size:14px;color:var(--muted);margin:0 0 12px}
+  .howto b{color:var(--ink)}
   .sect{margin:22px 0 8px;font-size:14px;color:var(--muted);font-weight:600}
 
   .status{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:14px 0}
@@ -70,6 +85,7 @@
   th,td{padding:9px 10px;text-align:right;border-top:1px solid var(--line);font-size:15px}
   th{background:#eef2f4;font-size:13px;color:var(--muted);border-top:0}
   th:first-child,td:first-child{text-align:left}
+  #summary th:nth-child(2),#summary td:nth-child(2){text-align:left}
   td.sold{font-weight:700;color:var(--green-ink)}
   td.neg{color:var(--red);font-weight:700}
   tfoot td{font-weight:700;background:#eef2f4}
@@ -103,6 +119,7 @@
   .current-tag{font-size:12px;font-weight:700;color:var(--green-ink);background:#e7f3ec;border-radius:999px;padding:2px 8px;margin-left:6px}
   .toast{position:fixed;left:50%;bottom:72px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
   .toast.show{opacity:1}
+  @media (max-width:400px){ .entry input.add{width:54px} .entry input.total{width:58px} .entry button{width:38px} .entry .eq{display:none} }
   @media (max-width:520px){ nav .long{display:none} nav .short{display:inline} nav button{padding:10px 2px} .top{flex-wrap:wrap} .who{width:100%} .who input{flex:1} th,td{padding:8px 6px;font-size:14px} }
   @media (prefers-reduced-motion:reduce){ .toast{transition:none} }
 </style>
@@ -146,7 +163,7 @@
   </section>
 
   <section class="panel" id="panel-final">
-    <p class="intro">End-of-day count. Same idea — count your area, save, and it rolls into the total.</p>
+    <p class="intro">End-of-event count. Same idea — count your area, save, and it rolls into the total.</p>
     <div id="list-final"></div>
   </section>
 
@@ -160,7 +177,7 @@
 
   <section class="panel" id="panel-summary">
     <p class="evtitle" id="sum-title"></p>
-    <p class="intro"><b>Sold</b> = starting + restock − final.</p>
+    <p class="intro">Every stand-sheet line, in order. Read straight down when you type the counts in at the venue.</p>
     <div class="status">
       <button class="btn secondary" id="refresh">Refresh</button>
       <button class="btn secondary" id="export">Download CSV</button>
@@ -173,10 +190,91 @@
 <div class="toast" id="toast"></div>
 
 <script>
-const PRODUCTS = [
- "Blake's Triple Jam","Blue Moon","Bud Light","Bud Light Seltzer (Black Cherry)","Busch Light","Coke (Cherry)","Coke (Diet)","Coke (Regular)","Coke (Zero)","Coors","Cutwater (Lemondrop)","Cutwater (Strawberry Marg)","Cutwater (Vodka Trans)","Dasani","Founders All Day IPA","Gold Peak (Unsweetened)","Gold Peak (Zero)","High Noon (Pineapple)","Kona Big Wave","Long Drink (Regular)","Long Drink (Zero)","Lucky One (Lemonade)","Mich Ultra","Miller Lite","MinuteMaid (Lemonade)","Monster","Monster Zero","Nitro (Peach)","Nutrl (Pineapple)","Nutrl (Watermelon)","Smartwater","Sprite","Stella","Sun Cruiser (Iced Tea)","Sun Cruiser (Lemonade)","Sun Cruiser (Pink Lemonade)","Topo Chico Seltzer (Strawberry Guava)","Topo Chico Sabores (Blueberry)","Topo Chico Sabores (Lime)","Topo Chico Sabores (Tangerine)","Two Hearted","Popcorn Cups","Cotton Candy","Peanuts"
+// [stand-sheet line number (null = not on the sheet), item, 1 = pre-zeroed]
+const SHEET = [
+ [1,"12oz Value Coke",1],
+ [2,"12oz Value Coke Zero",1],
+ [3,"12oz Value Diet Coke",1],
+ [4,"12oz Value Fanta",1],
+ [5,"12oz Value Sprite",1],
+ [6,"20oz Cherry Coke Bottle",1],
+ [7,"20oz Lemonade",1],
+ [8,"20oz Smartwater Alkaline",1],
+ [9,"24oz Topo Chico Strawberry Guava",1],
+ [10,"85oz Souv Popcorn Cups",0],
+ [11,"BBQ Lay's XVL's",1],
+ [12,"Blake's Triple Jam 19.2oz",0],
+ [13,"Busch Light 25oz Can",1],
+ [14,"Two Hearted \u00b7 can 19.2",0],
+ [15,"Bud Light \u00b7 can 25",0],
+ [16,"Bud Light Seltzer \u00b7 can 24",0],
+ [17,"Budweiser \u00b7 can 25",0],
+ [18,"Busch Light \u00b7 can 25",0],
+ [19,"Coors Light \u00b7 can 24",0],
+ [20,"Mich Ultra \u00b7 can 16",1],
+ [21,"Mich Ultra \u00b7 can 24",0],
+ [22,"Miller Lite \u00b7 can 24",0],
+ [23,"Kona Big Wave \u00b7 can 25",0],
+ [24,"Stella Artois \u00b7 can 25",0],
+ [25,"Topo Chico Seltzer \u00b7 can 24",0],
+ [26,"Jack & Coke \u00b7 can 12",1],
+ [27,"Jack & Coke Zero \u00b7 can 12",1],
+ [28,"Long Drink \u00b7 can 12",0],
+ [29,"Long Drink Zero Sugar \u00b7 can 12",0],
+ [30,"Nutrl Peach \u00b7 can 12",0],
+ [31,"Nutrl Pineapple",0],
+ [32,"Sun Cruiser Lemonade \u00b7 can 12",0],
+ [33,"Sun Cruiser Pink Lemonade \u00b7 can 12",0],
+ [34,"Sun Cruiser Tea \u00b7 can 12",0],
+ [35,"Cotton Candy",0],
+ [36,"Peanuts",0],
+ [37,"Gold Peak Unsweet Tea \u00b7 btl 16",0],
+ [38,"Cherry Coke \u00b7 btl 20",0],
+ [39,"Coke \u00b7 btl 20",0],
+ [40,"Coke Zero \u00b7 btl 20",0],
+ [41,"Diet Coke \u00b7 btl 20",0],
+ [42,"Diet Dr Pepper \u00b7 btl 20",0],
+ [43,"Fanta Orange \u00b7 btl 20",1],
+ [44,"Lemonade \u00b7 btl 20",0],
+ [45,"Sprite \u00b7 btl 20",0],
+ [46,"Sprite Zero Sugar \u00b7 btl 20",1],
+ [47,"Topo Chico Sabores Blueberry \u00b7 can 12",0],
+ [48,"Topo Chico Sabores Lime \u00b7 can 12",0],
+ [49,"Topo Chico Sabores Orange \u00b7 can 12",0],
+ [50,"SmartWater \u00b7 btl 20",0],
+ [51,"SmartWater Alkaline \u00b7 btl 20",1],
+ [52,"Dasani \u00b7 btl 20",0],
+ [53,"Casamigos Lime Mini Marg",1],
+ [54,"Casamigos Lime Mini Marg",1],
+ [55,"Cutlery Kits",1],
+ [56,"Cutwater Lemon Drop",0],
+ [57,"Cutwater Lemon Drop Martini",1],
+ [58,"Cutwater Strawberry Margarita",0],
+ [59,"Cutwater Strawberry Margarita",1],
+ [60,"Cutwater Transfusion",0],
+ [61,"Cutwater Transfusion",1],
+ [62,"Doritos XVL's",1],
+ [63,"High Noon Pineapple 12oz",0],
+ [64,"Lay's BBQ Chips",1],
+ [65,"Long Drink Zero Sugar",1],
+ [66,"Lucky One Lemonade",0],
+ [67,"Lucky One Lemonade Blueberry",0],
+ [68,"Monster Energy \u00b7 green can",0],
+ [69,"Monster Energy Ultra Zero \u00b7 white can",0],
+ [70,"Nacho Cheese Cups",1],
+ [71,"Nutrl Watermelon",0],
+ [72,"Sun Cruiser \u00b7 Iced Tea",1],
+ [73,"Sun Cruiser \u00b7 Lemonade",1],
+ [74,"Sun Cruiser \u00b7 Pink Lemonade",1],
+ [null,"Blue Moon",0],
+ [null,"Founders All Day IPA",0],
+ [null,"Gold Peak Sweetened",0],
+ [null,"Gold Peak Zero",0]
 ];
-const SNACKS = new Set(["Popcorn Cups","Cotton Candy","Peanuts"]);
+const PRODUCTS = SHEET.filter(r=>!r[2]).map(r=>r[1]);
+const LINE = Object.fromEntries(SHEET.map(r=>[r[1], r[0]]));
+const lineNo = p => LINE[p]==null ? "\u2014" : LINE[p];
+
 
 const state = { initial:{}, final:{}, restock:[] }; // initial/final: {personKey:{name,counts}}
 let tab = "initial";
@@ -221,6 +319,9 @@ function renderEventPicker(){
 async function saveCounts(phase){
   const name = personName();
   if(!name){ toast("Enter your name first"); $("#person").focus(); return; }
+  document.querySelectorAll(`#list-${phase} .entry`).forEach(b=>{
+    if(b.querySelector(".add").value.trim()) applyEntry(b, 1, false);
+  });
   const counts = {};
   document.querySelectorAll(`#list-${phase} input[data-product]`).forEach(i=>{
     const v = parseInt(i.value,10); if(!isNaN(v) && v>0) counts[i.dataset.product]=v;
@@ -251,22 +352,25 @@ function othersTotal(phase, product){
   return {n,people};
 }
 
+let renderedFor=null;
 function renderCountList(phase){
+  renderedFor = slug(personName());
   const note = editingFor ? `<div class="editing-note">Editing <b>${esc(editingFor)}</b>'s counts. Change numbers and tap Save. <button class="btn secondary" style="padding:4px 10px;margin-left:6px" id="stop-edit">Done</button></div>` : "";
   const mine = state[phase][slug(personName())]?.counts || {};
   const rows = PRODUCTS.map(p=>{
     const o = othersTotal(phase,p);
     return `<div class="row">
-      <div><div class="name">${p}</div>${o.people?`<div class="others">Others counted ${o.n}</div>`:""}</div>
-      <div class="stepper">
-        <button type="button" data-step="-1" aria-label="minus one">−</button>
-        <input type="number" min="0" inputmode="numeric" data-product="${p}" value="${mine[p]||0}">
-        <button type="button" data-step="1" aria-label="plus one">+</button>
+      <div><div class="name"><span class="ln">${lineNo(p)}</span>${p}</div>${o.people?`<div class="others">Others counted ${o.n}</div>`:""}</div>
+      <div class="entry">
+        <input class="add" type="number" min="0" inputmode="numeric" placeholder="0" aria-label="Number to add for ${esc(p)}">
+        <button type="button" data-op="1" aria-label="Add to total">+</button>
+        <button type="button" data-op="-1" aria-label="Subtract from total">−</button>
+        <span class="eq">=</span>
+        <input class="total" type="number" min="0" inputmode="numeric" data-product="${p}" value="${mine[p]||0}" aria-label="Running total for ${esc(p)}">
       </div></div>`;
   });
-  const drinks = rows.filter((_,i)=>!SNACKS.has(PRODUCTS[i])).join("");
-  const snacks = rows.filter((_,i)=>SNACKS.has(PRODUCTS[i])).join("");
-  $(`#list-${phase}`).innerHTML = note + `<div class="sect">Drinks</div><div class="rows">${drinks}</div><div class="sect">Snacks</div><div class="rows">${snacks}</div>`;
+  const howto = `<div class="howto">Type what you counted and tap <b>+</b> to add it to the running total on the right. Counting a second spot? Type that number and tap <b>+</b> again. <b>&minus;</b> takes a number back off, and you can type straight into the green total to correct it.</div>`;
+  $(`#list-${phase}`).innerHTML = note + howto + `<div class="rows">${rows.join("")}</div>`;
 }
 function renderStatus(phase){
   const people = Object.values(state[phase]).map(e=>e.name);
@@ -288,15 +392,19 @@ function renderRestock(){
 function renderSummary(){
   $("#sum-title").textContent = currentEvent()?.name || "";
   const s=totals("initial"), r=restockTotals(), f=totals("final");
-  let T={s:0,r:0,f:0,sold:0};
-  const body = PRODUCTS.map(p=>{
-    const sold = s[p]+r[p]-f[p]; T.s+=s[p];T.r+=r[p];T.f+=f[p];T.sold+=sold;
-    return `<tr><td>${p}</td><td>${s[p]}</td><td>${r[p]}</td><td>${f[p]}</td><td class="${sold<0?"neg":"sold"}">${sold}</td></tr>`;
+  let T={s:0,r:0,f:0};
+  const body = SHEET.map(([n,p,dead])=>{
+    const num = n==null ? "&mdash;" : n;
+    if(dead) return `<tr class="dead"><td class="ln">${num}</td><td>${esc(p)}</td><td>0</td><td>0</td><td>0</td></tr>`;
+    T.s+=s[p]; T.r+=r[p]; T.f+=f[p];
+    const wi = n==null ? ' class="writein"' : '';
+    return `<tr${wi}><td class="ln">${num}</td><td>${esc(p)}</td><td>${s[p]}</td><td>${r[p]}</td><td>${f[p]}</td></tr>`;
   }).join("");
   const who = ph => Object.values(state[ph]).map(e=>e.name).join(", ") || "no one yet";
-  $("#summary").innerHTML = `<table><thead><tr><th>Product</th><th>Start</th><th>Restock</th><th>Final</th><th>Sold</th></tr></thead>
-    <tbody>${body}</tbody><tfoot><tr><td>Total</td><td>${T.s}</td><td>${T.r}</td><td>${T.f}</td><td>${T.sold}</td></tr></tfoot></table>
-    <p class="people">Starting counts from: ${who("initial")}<br>Final counts from: ${who("final")}<br>Restock entries: ${state.restock.length}</p>`;
+  $("#summary").innerHTML = `<table><thead><tr><th>#</th><th>Item</th><th>Start</th><th>Restock</th><th>Final</th></tr></thead>
+    <tbody>${body}</tbody><tfoot><tr><td></td><td>Total</td><td>${T.s}</td><td>${T.r}</td><td>${T.f}</td></tr></tfoot></table>
+    <p class="people">Starting counts from: ${who("initial")}<br>Final counts from: ${who("final")}<br>Restock entries: ${state.restock.length}<br>
+    Greyed rows are pre-zeroed &mdash; type the 0 in at the venue. Rows marked &mdash; aren't on the stand sheet; write those lines in.</p>`;
 }
 
 let editingFor = "", myName = "", adminPin = "";
@@ -371,9 +479,20 @@ document.querySelector("nav").addEventListener("click", async e=>{
   tab=b.dataset.tab; await loadAll(); renderTab();
 });
 function stopEditing(){ $("#person").value = myName; editingFor=""; }
+function applyEntry(box, sign, refocus=true){
+  const add=box.querySelector(".add"), tot=box.querySelector(".total");
+  const n=parseInt(add.value,10);
+  if(!Number.isFinite(n)||n===0){ if(refocus) add.focus(); return; }
+  tot.value=Math.max(0,(parseInt(tot.value,10)||0)+sign*n);
+  add.value=""; if(refocus) add.focus();
+}
 document.body.addEventListener("click", e=>{
-  const st=e.target.closest("[data-step]"); if(st){
-    const inp=st.parentElement.querySelector("input"); inp.value=Math.max(0,(parseInt(inp.value,10)||0)+ +st.dataset.step);
+  const op=e.target.closest("[data-op]"); if(!op) return;
+  applyEntry(op.closest(".entry"), +op.dataset.op);
+});
+document.body.addEventListener("keydown", e=>{
+  if(e.key==="Enter" && e.target.classList && e.target.classList.contains("add")){
+    e.preventDefault(); applyEntry(e.target.closest(".entry"), 1);
   }
 });
 $("#admin").addEventListener("click", async e=>{
@@ -410,7 +529,11 @@ $("#admin").addEventListener("click", async e=>{
 document.body.addEventListener("click", e=>{ if(e.target.id==="stop-edit"){ stopEditing(); tab="admin"; renderTab(); } });
 
 $("#save").addEventListener("click", ()=>saveCounts(tab));
-$("#person").addEventListener("change", ()=>{ if(tab==="initial"||tab==="final") renderTab(); });
+$("#person").addEventListener("change", ()=>{
+  if(tab!=="initial" && tab!=="final") return;
+  if(slug(personName())===renderedFor){ renderStatus(tab); return; }   // same person: keep what's on screen
+  renderTab();
+});
 
 $("#restock-form").addEventListener("submit", async e=>{
   e.preventDefault();
@@ -428,7 +551,8 @@ $("#restock-log").addEventListener("click", async e=>{
 
 $("#export").addEventListener("click", ()=>{
   const s=totals("initial"), r=restockTotals(), f=totals("final");
-  let csv=`"Event: ${(currentEvent()?.name||"").replace(/"/g,"'")}"\n\nProduct,Start,Restock,Final,Sold\n`+PRODUCTS.map(p=>`"${p}",${s[p]},${r[p]},${f[p]},${s[p]+r[p]-f[p]}`).join("\n");
+  let csv=`"Event: ${(currentEvent()?.name||"").replace(/"/g,"'")}"\n\nLine,Item,Start,Restock,Final\n`+SHEET.map(([n,p,dead])=>
+    dead ? `${n==null?"":n},"${p}",0,0,0` : `${n==null?"":n},"${p}",${s[p]},${r[p]},${f[p]}`).join("\n");
   csv+="\n\nRestock log\nTime,Product,Qty,Source,By\n"+state.restock.map(x=>`${new Date(x.time).toLocaleString()},"${x.product}",${x.qty},"${x.source}","${x.by||""}"`).join("\n");
   const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"})); a.download=`inventory-${slug(currentEvent()?.name||"event")}.csv`; a.click();
 });
