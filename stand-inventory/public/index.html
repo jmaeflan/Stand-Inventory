@@ -52,6 +52,12 @@
   .ln{display:inline-block;min-width:26px;padding-right:6px;color:var(--muted);font-size:12px;font-weight:600;
     font-variant-numeric:tabular-nums}
   tr.dead td{background:#eceff1;color:#8b969e}
+  .row.dead{background:#eceff1}
+  .row.dead .name{color:#8b969e;font-weight:600}
+  .row.dead .others{color:#9aa7b0}
+  .row.writein{background:#fffdf3}
+  .entry .zerobox{width:66px;height:46px;border:1px solid #c8d0d5;border-radius:8px;background:#dfe4e7;
+    color:#6b7780;font-weight:700;font-size:19px;display:flex;align-items:center;justify-content:center}
   tr.writein td{background:#fffdf3}
   td.ln{color:var(--muted);font-size:13px;width:38px}
   .howto{background:#eef3f6;border:1px solid var(--line);border-radius:8px;padding:9px 12px;
@@ -320,7 +326,8 @@ async function saveCounts(phase){
   const name = personName();
   if(!name){ toast("Enter your name first"); $("#person").focus(); return; }
   document.querySelectorAll(`#list-${phase} .entry`).forEach(b=>{
-    if(b.querySelector(".add").value.trim()) applyEntry(b, 1, false);
+    const a=b.querySelector(".add");
+    if(a && a.value.trim()) applyEntry(b, 1, false);
   });
   const counts = {};
   document.querySelectorAll(`#list-${phase} input[data-product]`).forEach(i=>{
@@ -357,19 +364,25 @@ function renderCountList(phase){
   renderedFor = slug(personName());
   const note = editingFor ? `<div class="editing-note">Editing <b>${esc(editingFor)}</b>'s counts. Change numbers and tap Save. <button class="btn secondary" style="padding:4px 10px;margin-left:6px" id="stop-edit">Done</button></div>` : "";
   const mine = state[phase][slug(personName())]?.counts || {};
-  const rows = PRODUCTS.map(p=>{
+  const rows = SHEET.map(([n,p,dead])=>{
+    const num = n==null ? "&mdash;" : n;
+    if(dead){
+      return `<div class="row dead">
+      <div><div class="name"><span class="ln">${num}</span>${esc(p)}</div><div class="others">Not counted</div></div>
+      <div class="entry"><span class="zerobox">0</span></div></div>`;
+    }
     const o = othersTotal(phase,p);
-    return `<div class="row">
-      <div><div class="name"><span class="ln">${lineNo(p)}</span>${p}</div>${o.people?`<div class="others">Others counted ${o.n}</div>`:""}</div>
+    return `<div class="row${n==null?" writein":""}">
+      <div><div class="name"><span class="ln">${num}</span>${esc(p)}</div>${o.people?`<div class="others">Others counted ${o.n}</div>`:""}</div>
       <div class="entry">
         <input class="add" type="number" min="0" inputmode="numeric" placeholder="0" aria-label="Number to add for ${esc(p)}">
         <button type="button" data-op="1" aria-label="Add to total">+</button>
-        <button type="button" data-op="-1" aria-label="Subtract from total">−</button>
+        <button type="button" data-op="-1" aria-label="Subtract from total">&minus;</button>
         <span class="eq">=</span>
-        <input class="total" type="number" min="0" inputmode="numeric" data-product="${p}" value="${mine[p]||0}" aria-label="Running total for ${esc(p)}">
+        <input class="total" type="number" min="0" inputmode="numeric" data-product="${esc(p)}" value="${mine[p]||0}" aria-label="Running total for ${esc(p)}">
       </div></div>`;
   });
-  const howto = `<div class="howto">Type what you counted and tap <b>+</b> to add it to the running total on the right. Counting a second spot? Type that number and tap <b>+</b> again. <b>&minus;</b> takes a number back off, and you can type straight into the green total to correct it.</div>`;
+  const howto = `<div class="howto">Type what you counted and tap <b>+</b> to add it to the running total on the right. Counting a second spot? Type that number and tap <b>+</b> again. <b>&minus;</b> takes a number back off, and you can type straight into the green total to correct it.<br><br>Greyed rows are locked at <b>0</b> &mdash; skip them. The number on the left is the stand-sheet line.</div>`;
   $(`#list-${phase}`).innerHTML = note + howto + `<div class="rows">${rows.join("")}</div>`;
 }
 function renderStatus(phase){
@@ -481,6 +494,7 @@ document.querySelector("nav").addEventListener("click", async e=>{
 function stopEditing(){ $("#person").value = myName; editingFor=""; }
 function applyEntry(box, sign, refocus=true){
   const add=box.querySelector(".add"), tot=box.querySelector(".total");
+  if(!add || !tot) return;
   const n=parseInt(add.value,10);
   if(!Number.isFinite(n)||n===0){ if(refocus) add.focus(); return; }
   tot.value=Math.max(0,(parseInt(tot.value,10)||0)+sign*n);
