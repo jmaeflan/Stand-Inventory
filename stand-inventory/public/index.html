@@ -502,7 +502,17 @@ function renderStatus(phase){
 
 function renderRestock(){
   const sel = $("#rs-product");
-  sel.innerHTML = PRODUCTS.concat(extraItems()).map(p=>`<option>${esc(p)}</option>`).join("");
+  // A-Z so the restocker can find it fast; only rebuilt when the list really changes,
+  // so the 15s refresh can't reset a choice mid-entry
+  const opts = PRODUCTS.concat(extraItems())
+    .sort((a,b)=>a.localeCompare(b, undefined, {sensitivity:"base", numeric:true}));
+  const sig = opts.join("|");
+  if(sel.dataset.sig !== sig){
+    const keep = sel.value;
+    sel.innerHTML = opts.map(p=>`<option>${esc(p)}</option>`).join("");
+    sel.dataset.sig = sig;
+    if(keep && opts.includes(keep)) sel.value = keep;
+  }
   $("#restock-log").innerHTML = state.restock.length ? state.restock.map(r=>`
     <li><div><b>+${r.qty}</b> ${r.product}<div class="meta">${r.source} · ${r.by||"unknown"} · ${new Date(r.time).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}</div></div>
     <button data-del="${r.id}">Remove</button></li>`).join("")
