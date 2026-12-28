@@ -52,10 +52,6 @@
   .ln{display:inline-block;min-width:26px;padding-right:6px;color:var(--muted);font-size:12px;font-weight:600;
     font-variant-numeric:tabular-nums}
   tr.dead td{background:#eceff1;color:#8b969e}
-  #summary th.soldcol,#summary td.soldcol{border-left:3px double #b9c3c9;color:var(--muted);
-    font-weight:600;padding-left:12px;background:#fbfcfc}
-  #summary td.soldcol.neg{color:var(--red)}
-  #summary tr.dead td.soldcol{background:#f2f4f5}
   .row.dead{background:#eceff1}
   .row.dead .name{color:#8b969e;font-weight:600}
   .row.dead .others{color:#9aa7b0}
@@ -67,7 +63,11 @@
   .howto{background:#eef3f6;border:1px solid var(--line);border-radius:8px;padding:9px 12px;
     font-size:14px;color:var(--muted);margin:0 0 12px}
   .howto b{color:var(--ink)}
-  .sect{margin:22px 0 8px;font-size:14px;color:var(--muted);font-weight:600}
+  .sect{margin:22px 0 8px;font-size:13px;color:#fff;font-weight:700;letter-spacing:.06em;
+    text-transform:uppercase;background:var(--ink);padding:7px 12px;border-radius:8px;
+    display:flex;justify-content:space-between;align-items:center;gap:10px}
+  .sect .sectn{font-weight:600;opacity:.65;letter-spacing:0;text-transform:none;font-size:12px}
+  .sect:first-of-type{margin-top:4px}
 
   .status{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:14px 0}
   .pill{font-size:13px;color:var(--muted)}
@@ -284,6 +284,64 @@ const SHEET = [
 const PRODUCTS = SHEET.filter(r=>!r[2]).map(r=>r[1]);
 const LINE = Object.fromEntries(SHEET.map(r=>[r[1], r[0]]));
 const lineNo = p => LINE[p]==null ? "\u2014" : LINE[p];
+const COOLERS = [
+ ["Cooler 1 \u2014 Non-alcoholic drinks",[
+  "Coke \u00b7 btl 20",
+  "Cherry Coke \u00b7 btl 20",
+  "Coke Zero \u00b7 btl 20",
+  "Diet Coke \u00b7 btl 20",
+  "Diet Dr Pepper \u00b7 btl 20",
+  "Fanta Orange \u00b7 btl 20",
+  "Lemonade \u00b7 btl 20",
+  "Sprite \u00b7 btl 20",
+  "Topo Chico Sabores Blueberry \u00b7 can 12",
+  "Topo Chico Sabores Lime \u00b7 can 12",
+  "Topo Chico Sabores Orange \u00b7 can 12",
+  "SmartWater \u00b7 btl 20",
+  "Dasani \u00b7 btl 20",
+  "Gold Peak Unsweet Tea \u00b7 btl 16",
+  "Gold Peak Sweetened",
+  "Gold Peak Zero",
+  "Monster Energy \u00b7 green can",
+  "Monster Energy Ultra Zero \u00b7 white can"]],
+ ["Cooler 2 \u2014 Light beer",[
+  "Bud Light \u00b7 can 25",
+  "Coors Light \u00b7 can 24",
+  "Miller Lite \u00b7 can 24",
+  "Busch Light \u00b7 can 25",
+  "Mich Ultra \u00b7 can 24"]],
+ ["Cooler 3 \u2014 Craft / import / seltzer",[
+  "Blake's Triple Jam 19.2oz",
+  "Two Hearted \u00b7 can 19.2",
+  "Kona Big Wave \u00b7 can 25",
+  "Stella Artois \u00b7 can 25",
+  "Topo Chico Seltzer \u00b7 can 24",
+  "Bud Light Seltzer \u00b7 can 24",
+  "Blue Moon",
+  "Founders All Day IPA"]],
+ ["Cooler 4 \u2014 Seltzer / RTD / lemonade",[
+  "Long Drink \u00b7 can 12",
+  "Long Drink Zero Sugar \u00b7 can 12",
+  "Nutrl Peach \u00b7 can 12",
+  "Nutrl Pineapple",
+  "Nutrl Watermelon",
+  "Cutwater Lemon Drop",
+  "Cutwater Strawberry Margarita",
+  "Cutwater Transfusion",
+  "Lucky One Lemonade",
+  "Lucky One Lemonade Blueberry",
+  "Sun Cruiser Lemonade \u00b7 can 12",
+  "Sun Cruiser Pink Lemonade \u00b7 can 12",
+  "Sun Cruiser Tea \u00b7 can 12",
+  "High Noon Pineapple 12oz"]],
+ ["Not in a cooler",[
+  "85oz Souv Popcorn Cups",
+  "Cotton Candy",
+  "Peanuts"]]
+];
+// sheet row index per item, preferring the counted row when a name repeats
+const ROW = (()=>{const m={};SHEET.forEach((r,i)=>{if(!(r[1] in m)||(SHEET[m[r[1]]][2]&&!r[2]))m[r[1]]=i;});return m;})();
+
 
 
 const state = { initial:{}, final:{}, restock:[] }; // initial/final: {personKey:{name,counts}}
@@ -368,13 +426,13 @@ function renderCountList(phase){
   renderedFor = slug(personName());
   const note = editingFor ? `<div class="editing-note">Editing <b>${esc(editingFor)}</b>'s counts. Change numbers and tap Save. <button class="btn secondary" style="padding:4px 10px;margin-left:6px" id="stop-edit">Done</button></div>` : "";
   const mine = state[phase][slug(personName())]?.counts || {};
-  const rows = SHEET.map(([n,p,dead])=>{
+
+  const rowHtml = i => {
+    const [n,p,dead] = SHEET[i];
     const num = n==null ? "&mdash;" : n;
-    if(dead){
-      return `<div class="row dead">
+    if(dead) return `<div class="row dead">
       <div><div class="name"><span class="ln">${num}</span>${esc(p)}</div><div class="others">Not counted</div></div>
       <div class="entry"><span class="zerobox">0</span></div></div>`;
-    }
     const o = othersTotal(phase,p);
     return `<div class="row${n==null?" writein":""}">
       <div><div class="name"><span class="ln">${num}</span>${esc(p)}</div>${o.people?`<div class="others">Others counted ${o.n}</div>`:""}</div>
@@ -385,9 +443,23 @@ function renderCountList(phase){
         <span class="eq">=</span>
         <input class="total" type="number" min="0" inputmode="numeric" data-product="${esc(p)}" value="${mine[p]||0}" aria-label="Running total for ${esc(p)}">
       </div></div>`;
+  };
+
+  const used = new Set();
+  const sections = COOLERS.map(([title, items])=>{
+    const idx = items.map(x=>ROW[x]).filter(i=>i!=null);
+    idx.forEach(i=>used.add(i));
+    return [title, idx];
   });
-  const howto = `<div class="howto">Type what you counted and tap <b>+</b> to add it to the running total on the right. Counting a second spot? Type that number and tap <b>+</b> again. <b>&minus;</b> takes a number back off, and you can type straight into the green total to correct it.<br><br>Greyed rows are locked at <b>0</b> &mdash; skip them. The number on the left is the stand-sheet line.</div>`;
-  $(`#list-${phase}`).innerHTML = note + howto + `<div class="rows">${rows.join("")}</div>`;
+  const rest = SHEET.map((_,i)=>i).filter(i=>!used.has(i));
+  if(rest.length) sections.push(["Not counted \u2014 locked at 0", rest]);
+
+  const html = sections.filter(([,idx])=>idx.length).map(([title,idx])=>
+    `<div class="sect">${esc(title)} <span class="sectn">${idx.length}</span></div><div class="rows">${idx.map(rowHtml).join("")}</div>`
+  ).join("");
+
+  const howto = `<div class="howto">Work one cooler at a time, top to bottom. Type what you counted and tap <b>+</b> to add it to the running total; tap <b>+</b> again for a second spot, <b>&minus;</b> to take a number back off.<br><br>The small number on the left is the venue stand-sheet line, not the cooler order. Greyed rows are locked at <b>0</b> &mdash; skip them.</div>`;
+  $(`#list-${phase}`).innerHTML = note + howto + html;
 }
 function renderStatus(phase){
   const people = Object.values(state[phase]).map(e=>e.name);
@@ -409,21 +481,19 @@ function renderRestock(){
 function renderSummary(){
   $("#sum-title").textContent = currentEvent()?.name || "";
   const s=totals("initial"), r=restockTotals(), f=totals("final");
-  let T={s:0,r:0,f:0,sold:0};
+  let T={s:0,r:0,f:0};
   const body = SHEET.map(([n,p,dead])=>{
     const num = n==null ? "&mdash;" : n;
-    if(dead) return `<tr class="dead"><td class="ln">${num}</td><td>${esc(p)}</td><td>0</td><td>0</td><td>0</td><td class="soldcol">0</td></tr>`;
+    if(dead) return `<tr class="dead"><td class="ln">${num}</td><td>${esc(p)}</td><td>0</td><td>0</td><td>0</td></tr>`;
     T.s+=s[p]; T.r+=r[p]; T.f+=f[p];
-    const sold = s[p]+r[p]-f[p]; T.sold+=sold;
     const wi = n==null ? ' class="writein"' : '';
-    return `<tr${wi}><td class="ln">${num}</td><td>${esc(p)}</td><td>${s[p]}</td><td>${r[p]}</td><td>${f[p]}</td><td class="soldcol${sold<0?" neg":""}">${sold}</td></tr>`;
+    return `<tr${wi}><td class="ln">${num}</td><td>${esc(p)}</td><td>${s[p]}</td><td>${r[p]}</td><td>${f[p]}</td></tr>`;
   }).join("");
   const who = ph => Object.values(state[ph]).map(e=>e.name).join(", ") || "no one yet";
-  $("#summary").innerHTML = `<table><thead><tr><th>#</th><th>Item</th><th>Start</th><th>Restock</th><th>Final</th><th class="soldcol">Sold</th></tr></thead>
-    <tbody>${body}</tbody><tfoot><tr><td></td><td>Total</td><td>${T.s}</td><td>${T.r}</td><td>${T.f}</td><td class="soldcol">${T.sold}</td></tr></tfoot></table>
+  $("#summary").innerHTML = `<table><thead><tr><th>#</th><th>Item</th><th>Start</th><th>Restock</th><th>Final</th></tr></thead>
+    <tbody>${body}</tbody><tfoot><tr><td></td><td>Total</td><td>${T.s}</td><td>${T.r}</td><td>${T.f}</td></tr></tfoot></table>
     <p class="people">Starting counts from: ${who("initial")}<br>Final counts from: ${who("final")}<br>Restock entries: ${state.restock.length}<br>
-    Greyed rows are pre-zeroed &mdash; type the 0 in at the venue. Rows marked &mdash; aren't on the stand sheet; write those lines in.<br>
-    <b>Start</b>, <b>Restock</b> and <b>Final</b> are what you enter in the system. <b>Sold</b> is just for your own check &mdash; start + restock &minus; final.</p>`;
+    Greyed rows are pre-zeroed &mdash; type the 0 in at the venue. Rows marked &mdash; aren't on the stand sheet; write those lines in.</p>`;
 }
 
 let editingFor = "", myName = "", adminPin = "";
@@ -571,8 +641,8 @@ $("#restock-log").addEventListener("click", async e=>{
 
 $("#export").addEventListener("click", ()=>{
   const s=totals("initial"), r=restockTotals(), f=totals("final");
-  let csv=`"Event: ${(currentEvent()?.name||"").replace(/"/g,"'")}"\n\nLine,Item,Start,Restock,Final,Sold (reference only)\n`+SHEET.map(([n,p,dead])=>
-    dead ? `${n==null?"":n},"${p}",0,0,0,0` : `${n==null?"":n},"${p}",${s[p]},${r[p]},${f[p]},${s[p]+r[p]-f[p]}`).join("\n");
+  let csv=`"Event: ${(currentEvent()?.name||"").replace(/"/g,"'")}"\n\nLine,Item,Start,Restock,Final\n`+SHEET.map(([n,p,dead])=>
+    dead ? `${n==null?"":n},"${p}",0,0,0` : `${n==null?"":n},"${p}",${s[p]},${r[p]},${f[p]}`).join("\n");
   csv+="\n\nRestock log\nTime,Product,Qty,Source,By\n"+state.restock.map(x=>`${new Date(x.time).toLocaleString()},"${x.product}",${x.qty},"${x.source}","${x.by||""}"`).join("\n");
   const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"})); a.download=`inventory-${slug(currentEvent()?.name||"event")}.csv`; a.click();
 });
