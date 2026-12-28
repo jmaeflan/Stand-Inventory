@@ -60,6 +60,9 @@
     color:#6b7780;font-weight:700;font-size:19px;display:flex;align-items:center;justify-content:center}
   tr.writein td{background:#fffdf3}
   td.ln{color:var(--muted);font-size:13px;width:38px}
+  .rmx{margin-left:8px;border:0;background:none;color:var(--muted);font-size:20px;line-height:1;
+    cursor:pointer;padding:0 4px;vertical-align:-2px}
+  .rmx:hover,.rmx:active{color:var(--red)}
   .additem{display:flex;gap:8px;margin:10px 0 4px}
   .additem input{flex:1;min-width:0;padding:12px;border:1px solid var(--line);border-radius:8px;
     background:#fff;font-size:16px}
@@ -450,8 +453,10 @@ function countRow(phase, n, p, dead, mine){
       <div><div class="name"><span class="ln">${num}</span>${esc(p)}</div><div class="others">Not counted</div></div>
       <div class="entry"><span class="zerobox">0</span></div></div>`;
   const o = othersTotal(phase,p);
+  const extra = n==null && !KNOWN.has(p);
+  const x = extra ? `<button type="button" class="rmx" data-rmextra="${esc(p)}" title="Remove ${esc(p)}" aria-label="Remove ${esc(p)}">&times;</button>` : "";
   return `<div class="row${n==null?" writein":""}">
-      <div><div class="name"><span class="ln">${num}</span>${esc(p)}</div>${o.people?`<div class="others">Others counted ${o.n}</div>`:""}</div>
+      <div><div class="name"><span class="ln">${num}</span>${esc(p)}${x}</div>${o.people?`<div class="others">Others counted ${o.n}</div>`:""}</div>
       <div class="entry">
         <input class="add" type="number" min="0" inputmode="numeric" placeholder="0" aria-label="Number to add for ${esc(p)}">
         <button type="button" data-op="1" aria-label="Add to total">+</button>
@@ -647,7 +652,30 @@ $("#admin").addEventListener("click", async e=>{
 });
 document.body.addEventListener("click", e=>{ if(e.target.id==="stop-edit"){ stopEditing(); tab="admin"; renderTab(); } });
 
+async function removeExtra(name){
+  const hits = [];
+  for(const ph of ["initial","final"])
+    for(const [k,e] of Object.entries(state[ph]||{}))
+      if(e.counts && (name in e.counts)) hits.push([ph, e]);
+  const rs = (state.restock||[]).filter(r=>r.product===name);
+  let msg = `Remove "${name}" from this event?`;
+  const who = [...new Set(hits.map(h=>h[1].name))];
+  if(who.length) msg += `\n\nIts counts will be cleared from ${who.join(", ")}.`;
+  if(rs.length) msg += `\n${rs.length} restock ${rs.length===1?"entry":"entries"} will be deleted.`;
+  if(!confirm(msg)) return;
+  try{
+    for(const [ph, e] of hits){
+      const counts = {...e.counts}; delete counts[name];
+      await api("PUT", `${EV()}/counts/${ph}`, { name: e.name, counts });
+    }
+    for(const r of rs) await api("DELETE", `${EV()}/restock/${r.id}`);
+    pendingExtras = pendingExtras.filter(x=>x!==name);
+    await loadAll(); renderTab(); toast(`${name} removed`);
+  }catch(err){ console.error(err); toast("Couldn't remove it \u2014 try again"); }
+}
 document.body.addEventListener("click", e=>{
+  const rm = e.target.closest("[data-rmextra]");
+  if(rm){ removeExtra(rm.dataset.rmextra); return; }
   const btn = e.target.closest("[data-additem]"); if(!btn) return;
   const phase = btn.dataset.additem, box = $(`#newitem-${phase}`);
   const name = box.value.trim().replace(/\s+/g," ");
